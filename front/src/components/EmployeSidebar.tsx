@@ -1,0 +1,85 @@
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "@/context/AuthContext";
+import { LayoutDashboard, CalendarDays, Receipt, UserCircle, LogOut, FileText, ListChecks, Sparkles, MessageSquare, ArrowUpRight, Network } from "lucide-react";
+import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupLabel, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
+import NotificationBell from "@/components/NotificationBell";
+import { Badge } from "@/components/ui/badge";
+
+const EmployeSidebar = () => {
+  const { user, logout, unreadCount } = useAuth(); // ✅ utiliser unreadCount du contexte
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { state } = useSidebar();
+  const collapsed = state === "collapsed";
+  if (!user) return null;
+  const isActive = (path: string) => location.pathname.startsWith(path);
+
+  const links = [
+    { to: "/employe/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { to: "/employe/conges", label: "Mes congés", icon: CalendarDays },
+    { to: "/employe/notes-frais", label: "Mes notes de frais", icon: Receipt },
+    { to: "/employe/mutations", label: "Mutation / Promotion", icon: ArrowUpRight },
+    { to: "/employe/organigramme", label: "Organigramme", icon: Network },
+    { to: "/employe/documents", label: "Mes documents", icon: FileText },
+    { to: "/employe/messagerie", label: "Messagerie", icon: MessageSquare },
+    { to: "/employe/profil", label: "Profil", icon: UserCircle },
+  ];
+
+  return (
+    <Sidebar collapsible="icon" className="border-r-0">
+      <SidebarHeader className="p-4">
+        <Link to="/employe/dashboard" className="flex items-center gap-3">
+          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0F172A] to-[#1E3A5F] text-[10px] font-extrabold tracking-wider text-[#D4AF37] ring-2 ring-[#D4AF37]/60 shadow-md">
+            MN
+          </div>
+          {!collapsed && <span className="font-heading text-lg font-bold text-sidebar-foreground">GestionRH</span>}
+        </Link>
+      </SidebarHeader>
+      <SidebarContent className="px-2">
+        <SidebarGroup>
+          <SidebarGroupLabel className="text-primary/60 uppercase text-[10px] tracking-widest">Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {links.map((l) => (
+                <SidebarMenuItem key={l.to}>
+                  <SidebarMenuButton asChild isActive={isActive(l.to)} tooltip={l.label}>
+                    <Link to={l.to} className="relative">
+                      <l.icon className="h-5 w-5" />
+                      <span>{l.label}</span>
+                      {l.to === "/employe/messagerie" && unreadCount > 0 && (
+                        <Badge className="ml-auto h-5 min-w-5 px-1.5 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold">
+                          {unreadCount > 99 ? '99+' : unreadCount}
+                        </Badge>
+                      )}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter className="p-3">
+        {!collapsed && (
+          <div className="mb-2 flex items-center justify-between rounded-lg bg-sidebar-accent px-3 py-2.5 border border-sidebar-border">
+            <div>
+              <p className="text-sm font-medium text-sidebar-foreground">{user.prenom} {user.nom}</p>
+              <p className="text-xs text-primary/60">{user.role}</p>
+            </div>
+            <NotificationBell />
+          </div>
+        )}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={() => { logout(); navigate("/login"); }} tooltip="Déconnexion">
+              <LogOut className="h-5 w-5" />
+              <span>Déconnexion</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+    </Sidebar>
+  );
+};
+
+export default EmployeSidebar;

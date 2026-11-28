@@ -1,0 +1,230 @@
+// src/pages/rh/Groupes.tsx
+import { useEffect, useState, useMemo } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Plus, Pencil, Trash2, Users2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { getGroupes, createGroupe, updateGroupe, deleteGroupe, Groupe } from "@/services/groupeService";
+import { getUsers, User } from "@/services/userService";
+
+type FormState = { id?: number; nom: string; managerId: string; employeIds: number[] };
+const empty: FormState = { nom: "", managerId: "", employeIds: [] };
+
+const RHGroupes = () => {
+  const { toast } = useToast();
+  const [groupes, setGroupes] = useState<Groupe[]>([]);
+  const [employees, setEmployees] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState<FormState>(empty);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [openDeleteConfirm, setOpenDeleteConfirm] = useState(false);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [groupesData, usersData] = await Promise.all([getGroupes(), getUsers()]);
+      setGroupes(groupesData);
+      setEmployees(usersData);
+    } catch (error) {
+      console.error("Erreur chargement", error);
+      toast({ title: "Erreur", description: "Impossible de charger les données", variant: "destructive" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  // Managers : tous sauf EMPLOYE
+  const managers = useMemo(() => employees.filter((e) => e.role !== "EMPLOYE"), [employees]);
+
+  // Employés sélectionnables : exclure ADMIN et le manager choisi
+  const employesDisponibles = useMemo(() => {
+    const selectedManagerId = form.managerId ? Number(form.managerId) : null;
+    return employees.filter((e) => {
+      if (e.role === "ADMIN") return false;
+      if (selectedManagerId && e.id === selectedManagerId) return false;
+      return true;
+    });
+  }, [employees, form.managerId]);
+
+  const userName = (id: number) => {
+    const u = employees.find((x) => x.id === id);
+    return u ? `${u.prenom} ${u.nom}` : String(id);
+  };
+
+  const openCreate = () => {
+    setForm(empty);
+    setOpen(true);
+  };
+
+  const openEdit = (g: Groupe) => {
+    setForm({
+      id: g.id,
+      nom: g.nom,
+      managerId: String(g.managerId),
+      employeIds: [...g.employeIds],
+    });
+    setOpen(true);
+  };
+
+  const submit = async () => {
+    if (!form.nom.trim() || !form.managerId) {
+      toast({ title: "Nom et manager requis", variant: "destructive" });
+      return;
+    }
+
+    const payload = {
+      nom: form.nom,
+      managerId: Number(form.managerId),
+      employeIds: form.employeIds,
+    };
+
+    try {
+      if (form.id) {
+        await updateGroupe(form.id, payload);
+        toast({ title: "Groupe mis à jour" });
+      } else {
+        await createGroupe(payload);
+        toast({ title: "Groupe créé" });
+      }
+      setOpen(false);
+      loadData();
+    } catch (error: any) {
+      console.error("Erreur sauvegarde", error);
+      toast({ title: "Erreur", description: error.response?.data?.message || "Une erreur est survenue", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteId) return;
+    try {
+      await deleteGroupe(deleteId);
+      toast({ title: "Groupe supprimé" });
+      setOpenDeleteConfirm(false);
+      setDeleteId(null);
+      loadData();
+    } catch (error: any) {
+      toast({ title: "Erreur", description: "Impossible de supprimer", variant: "destructive" });
+    }
+  };
+
+  const toggleEmp = (id: number) => {
+    setForm((f) => ({
+      ...f,
+      employeIds: f.employeIds.includes(id) ? f.employeIds.filter((x) => x !== id) : [...f.employeIds, id],
+    }));
+  };
+
+  if (loading) return <p className="text-muted-foreground">Chargement…</p>;
+
+  return (
+    <div className="page-container">
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Groupes</h1>
+          <p className="text-sm text-muted-foreground">Constituez les équipes : 1 manager + N employés</p>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1" />Créer un groupe</Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader><DialogTitle>{form.id ? "Modifier le groupe" : "Nouveau groupe"}</DialogTitle></DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Nom du groupe</Label>
+                <Input value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} placeholder="Ex: Équipe Marketing" />
+              </div>
+              <div className="space-y-2">
+                <Label>Manager</Label>
+                <Select value={form.managerId} onValueChange={(v) => setForm({ ...form, managerId: v })}>
+                  <SelectTrigger><SelectValue placeholder="Sélectionner un manager" /></SelectTrigger>
+                  <SelectContent>
+                    {managers.map((m) => <SelectItem key={m.id} value={String(m.id)}>{m.prenom} {m.nom}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Employés ({form.employeIds.length} sélectionné(s))</Label>
+                <div className="max-h-56 overflow-y-auto rounded-md border border-border p-2 space-y-1">
+                  {employesDisponibles.map((e) => (
+                    <label key={e.id} className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-muted cursor-pointer">
+                      <Checkbox checked={form.employeIds.includes(e.id)} onCheckedChange={() => toggleEmp(e.id)} />
+                      <span className="text-sm text-foreground">{e.prenom} {e.nom}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">Un employé sélectionné sera automatiquement retiré des autres groupes.</p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+              <Button onClick={submit}>{form.id ? "Enregistrer" : "Créer"}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {groupes.length === 0 ? (
+        <div className="table-container p-8 text-center text-muted-foreground">
+          <Users2 className="h-10 w-10 mx-auto mb-3 opacity-40" />
+          Aucun groupe. Créez-en un pour organiser vos équipes.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {groupes.map((g) => (
+            <div key={g.id} className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="mb-3 flex items-start justify-between">
+                <div>
+                  <h3 className="font-heading text-lg font-semibold text-foreground">{g.nom}</h3>
+                  <p className="text-xs text-muted-foreground">Créé le {g.createdAt || "date inconnue"}</p>
+                </div>
+                <div className="flex gap-1">
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(g)}><Pencil className="h-4 w-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { setDeleteId(g.id); setOpenDeleteConfirm(true); }}><Trash2 className="h-4 w-4" /></Button>
+                </div>
+              </div>
+              <div className="mb-3">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Manager</p>
+                <Badge variant="secondary">{userName(g.managerId)}</Badge>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-1">Employés ({g.employeIds.length})</p>
+                <div className="flex flex-wrap gap-1">
+                  {g.employeIds.length === 0 ? (
+                    <span className="text-sm text-muted-foreground">Aucun</span>
+                  ) : (
+                    g.employeIds.map((id) => <Badge key={id} variant="outline">{userName(id)}</Badge>)
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Dialog de confirmation de suppression */}
+      <Dialog open={openDeleteConfirm} onOpenChange={setOpenDeleteConfirm}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle>Confirmer la suppression</DialogTitle></DialogHeader>
+          <p className="text-sm text-gray-600">Supprimer ce groupe ? Les employés perdront leur affectation manager.</p>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" size="sm" onClick={() => setOpenDeleteConfirm(false)}>Annuler</Button>
+            <Button variant="destructive" size="sm" onClick={handleDelete}>Supprimer</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default RHGroupes;

@@ -1,0 +1,55 @@
+package com.rh.gestionrh.controller;
+
+import com.rh.gestionrh.model.Candidat;
+import com.rh.gestionrh.model.OffreEmploi;
+import com.rh.gestionrh.service.CandidatService;
+import com.rh.gestionrh.service.OffreEmploiService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/recrutement")
+@RequiredArgsConstructor
+public class RecrutementController {
+    private final OffreEmploiService offreService;
+    private final CandidatService candidatService;
+
+    // Offres
+    @GetMapping("/offres")
+    public List<OffreEmploi> getOffres() {
+        return offreService.findAll();
+    }
+
+    @PostMapping("/offres")
+    @PreAuthorize("hasAnyRole('ADMIN','RH')")
+    public OffreEmploi createOffre(@RequestBody OffreEmploi offre) {
+        return offreService.create(offre);
+    }
+
+    @DeleteMapping("/offres/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN','RH')")
+    public void deleteOffre(@PathVariable Long id) {
+        offreService.delete(id);
+    }
+
+    // Candidats
+    @GetMapping("/candidats")
+    @PreAuthorize("hasAnyRole('ADMIN','RH')")
+    public List<Candidat> getCandidats() {
+        return candidatService.findAll();
+    }
+
+    @PostMapping("/candidats")
+    @PreAuthorize("hasAnyRole('ADMIN','RH')")
+    public Candidat createCandidat(@RequestBody Candidat candidat) {
+        return candidatService.create(candidat);
+    }
+
+    @PutMapping("/candidats/{id}/etape")
+    @PreAuthorize("hasAnyRole('ADMIN','RH')")
+    public Candidat updateEtape(@PathVariable Long id, @RequestParam String etape) {
+        return candidatService.updateEtape(id, com.rh.gestionrh.enums.EtapeCandidature.valueOf(etape));
+    }
+}

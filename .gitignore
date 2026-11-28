@@ -1,0 +1,42 @@
+# ===== Dépendances =====
+node_modules/
+vendor/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# ===== Variables d'environnement =====
+.env
+.env.*
+!.env.example
+
+# ===== Builds / outputs =====
+dist/
+build/
+*.log
+
+# ===== IDE / OS =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Bases de données locales =====
+*.sqlite
+*.db
+
+# ===== Fichiers temporaires =====
+*.tmp
+*.bak
+# Uploads utilisateurs (ne pas versionner)
+back/uploads/
+uploads/
+
+# Fichiers de build Maven
+back/target/
+*.class
+
+# Lockfiles binaires (optionnel, selon préférence)
+front/bun.lockb
